@@ -1,0 +1,60 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '发版标签（例如 v1.0.10），留空则只构建不发布'
+        required: false
+        default: 'v1.0.10'
+  push:
+    tags:
+      - 'v*'
+
+env:
+  FEEDNAME: clientstatus
+
+jobs:
+  # Moto / Pig 是 aarch64_cortex-a53 + apk（25.12 系），
+  # 用对应 SDK 原生编出 apk，不做格式转换。
+  build-packages:
+    name: packages aarch64_cortex-a53 openwrt-25.12
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: build
+        uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: aarch64_cortex-a53-openwrt-25.12
+          FEEDNAME: clientstatus
+          PACKAGES: clientstatus luci-app-clientstatus luci-i18n-clientstatus-zh-cn
+          NO_REFRESH_CHECK: true
+
+      - name: bundle
+        run: |
+          ls -lh bin/packages/aarch64_cortex-a53/clientstatus/
+          mkdir -p dist
+          cp bin/packages/aarch64_cortex-a53/clientstatus/*.apk dist/
+          tar -c -z -f dist/clientstatus-aarch64_cortex-a53-apk.tar.gz \
+            -C bin/packages/aarch64_cortex-a53/clientstatus .
+          ls -lh dist/
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-aarch64_cortex-a53-apk
+          path: dist/*
+
+      # 手动触发填了标签、或推 v* 标签时，发布到 Releases 直接下载
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          files: dist/*
+          generate_release_notes: true
+          overwrite_files: true
