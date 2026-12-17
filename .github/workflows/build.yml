@@ -31,7 +31,7 @@ jobs:
         env:
           ARCH: aarch64_cortex-a53-openwrt-25.12
           FEEDNAME: clientstatus
-          PACKAGES: clientstatus luci-app-clientstatus luci-i18n-clientstatus-zh-cn
+          PACKAGES: clientstatus luci-app-clientstatus
           NO_REFRESH_CHECK: true
 
       - name: bundle
